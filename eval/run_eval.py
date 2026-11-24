@@ -190,7 +190,7 @@ def main() -> None:
             )
     print(f"Wrote {per_q}")
     print(
-        "\nPut the hybrid_rerank vs dense_only delta in your README and your resume.\n"
+        "\nCompare hybrid_only (the shipped default) against dense_only in your README.\n"
         "That delta is the number an interviewer will ask you to explain."
     )
 

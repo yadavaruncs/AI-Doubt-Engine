@@ -11,7 +11,7 @@ API_KEY = os.getenv("API_KEY", "")
 
 st.set_page_config(page_title="AI Doubt Engine", page_icon="🔬", layout="centered")
 st.title("🔬 AI Doubt Engine")
-st.caption("Hybrid retrieval + reranking + tool-using agent over your physics corpus.")
+st.caption("Hybrid retrieval (dense + BM25) + tool-using agent over your physics corpus.")
 
 with st.sidebar:
     st.subheader("Session")

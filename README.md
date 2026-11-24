@@ -1,8 +1,8 @@
 # AI Doubt Engine
 
-A retrieval-augmented physics tutor built the way a production AI system is built: hybrid retrieval, cross-encoder reranking, a tool-using agent that refuses to do its own arithmetic, and an **ablation harness that measures whether each of those choices earns its place.** One of them didn't — see [Results](#results).
+A retrieval-augmented physics tutor built the way a production AI system is built: hybrid retrieval, an optional cross-encoder reranking stage, a tool-using agent that refuses to do its own arithmetic, and an **ablation harness that measures whether each of those choices earns its place.** One of them didn't: reranking lost to hybrid search alone, so it ships **off by default** — see [Results](#results).
 
-Indexed corpus: [OpenStax *College Physics 2e*](https://openstax.org/details/books/college-physics-2e) (CC BY-NC-SA 4.0), 6,176 chunks. Eval: 75 scored questions plus 5 out-of-scope.
+Indexed corpus: [OpenStax *College Physics 2e*](https://openstax.org/details/books/college-physics-2e) (CC BY-NC-SA 4.0), 6,176 chunks. **The index is partial:** ingestion stopped at page 1,479 of 1,671, so the end of chapter 32, chapters 33–34 and the appendices are not indexed (see Caveats). Eval: 75 scored questions plus 5 out-of-scope.
 
 ---
 
@@ -11,7 +11,7 @@ Indexed corpus: [OpenStax *College Physics 2e*](https://openstax.org/details/boo
 Most "chat with your PDF" projects are a single `similarity_search(k=3)` call wrapped in a prompt. They demo well and fall over on real questions, because:
 
 - **Dense-only retrieval misses exact terms.** A student searching "coefficient of restitution" needs lexical matching; one asking "why doesn't a ball bounce back as high" needs semantic matching. You need both.
-- **Top-k by vector distance is not relevance.** A bi-encoder embeds the query and document separately; a cross-encoder reads them together and is substantially more accurate at ranking. Retrieve 20 cheaply, rerank to 4 precisely.
+- **Top-k by vector distance is not relevance.** A bi-encoder embeds the query and document separately; a cross-encoder reads them together and is usually more accurate at ranking. That was the hypothesis: retrieve 20 cheaply, rerank to 4. On this corpus it did not hold, so the shipped default takes the top 4 of the 20 hybrid candidates without reranking.
 - **Language models are unreliable at arithmetic.** Any tutor that lets the model compute `sqrt(2 × 9.8 × 20)` in its head will eventually tell a student the wrong answer with total confidence.
 - **Nobody measures anything.** Claims like "improved accuracy" with no baseline are worthless in an interview.
 
@@ -123,7 +123,7 @@ A retrieved chunk counts as relevant if it contains one of the question's `must_
 
 ### Results
 
-Measured 2026-11-13 on CPU: fastembed `bge-small-en-v1.5` + `Qdrant/bm25`, reranker `ms-marco-MiniLM-L-6-v2`, 20 candidates → top 4.
+Measured 2026-11-13 on CPU: fastembed `bge-small-en-v1.5` + `Qdrant/bm25`, 20 candidates → top 4; the two `*_rerank` configs reorder those 20 with the cross-encoder `ms-marco-MiniLM-L-6-v2` before taking the top 4. The shipped default is `hybrid_only`.
 
 | config | hit_rate@4 | MRR | hit_rate@4 (paraphrase) | MRR (paraphrase) | p95 retrieval |
 |---|---|---|---|---|---|
@@ -145,7 +145,7 @@ Measured 2026-11-14, fully offline on a laptop RTX 4060: answers by `qwen2.5:7b`
 
 | metric | score | answers scored |
 |---|---|---|
-| faithfulness | 0.780 | 14 of 25 |
+| faithfulness | 0.780 (14 valid judge outputs only) | 14 of 25 |
 | answer_relevancy | 0.710 | 25 of 25 |
 | context_precision | 0.929 | 25 of 25 |
 
@@ -176,7 +176,7 @@ app/
   config.py      env-driven settings
   embeddings.py  lazily-loaded dense / sparse / cross-encoder models
   store.py       Qdrant collection, hybrid RRF search, dense-only baseline
-  retrieval.py   candidates → optional rerank → top-k, with ablation switches
+  retrieval.py   candidates → optional rerank (off by default) → top-k, with ablation switches
   tools.py       SymPy calculator + solver, hardened against injection
   graph.py       LangGraph agent: condense → route → retrieve → answer (+ tool loop)
   cache.py       semantic cache
